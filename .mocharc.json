@@ -1,0 +1,16 @@
+{
+  "require": [
+    "./test/helpers/env.js"
+  ],
+  "timeout": 10000,
+  "reporter": "mochawesome",
+  "reporter-option": [
+    "reportDir=reports",
+    "reportFilename=relatorio-testes-api",
+    "reportTitle=API de Compras - Testes automatizados",
+    "reportPageTitle=Testes automatizados - API de Compras",
+    "inline=true",
+    "json=false",
+    "charts=true"
+  ]
+}

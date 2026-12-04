@@ -1,0 +1,7 @@
+{
+  "users": [
+    { "key": "ana", "name": "Ana Silva", "envPrefix": "TEST_USER_ANA", "purchaseIds": [1, 2] },
+    { "key": "bruno", "name": "Bruno Souza", "envPrefix": "TEST_USER_BRUNO", "purchaseIds": [3] },
+    { "key": "carla", "name": "Carla Lima", "envPrefix": "TEST_USER_CARLA", "purchaseIds": [] }
+  ]
+}

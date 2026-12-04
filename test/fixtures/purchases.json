@@ -1,0 +1,37 @@
+{
+  "valid": {
+    "items": [
+      { "productId": 1, "quantity": 1 },
+      { "productId": 2, "quantity": 1 }
+    ],
+    "paymentMethod": "PIX"
+  },
+  "invalid": {
+    "items": [],
+    "paymentMethod": "DINHEIRO"
+  },
+  "nonexistentProduct": {
+    "items": [{ "productId": 999999, "quantity": 1 }],
+    "paymentMethod": "PIX"
+  },
+  "outOfStock": {
+    "items": [{ "productId": 7, "quantity": 1 }],
+    "paymentMethod": "PIX"
+  },
+  "listByUser": [
+    { "caseId": "CT20", "user": "ana" },
+    { "caseId": "CT21", "user": "bruno" },
+    { "caseId": "CT22", "user": "carla" }
+  ],
+  "getOwnByUser": [
+    { "caseId": "CT24", "user": "ana", "purchaseId": 1 },
+    { "caseId": "CT25", "user": "bruno", "purchaseId": 3 }
+  ],
+  "getOtherUserByUser": [
+    { "caseId": "CT28", "user": "ana", "purchaseId": 3, "owner": "bruno" },
+    { "caseId": "CT29", "user": "bruno", "purchaseId": 1, "owner": "ana" },
+    { "caseId": "CT30", "user": "carla", "purchaseId": 1, "owner": "ana" }
+  ],
+  "invalidId": "abc",
+  "invalidToken": "token-invalido"
+}

@@ -1,0 +1,1007 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API de Compras",
+    "version": "1.0.0",
+    "description": "API REST para controle de compras. Permite cadastrar e autenticar usuários (JWT), consultar o catálogo de produtos e realizar compras.\n\n**Como autenticar:** faça login em `POST /auth/login`, copie o `token` retornado, clique em **Authorize** e cole o token (sem o prefixo `Bearer`)."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Ambiente local"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Health",
+      "description": "Saúde da API"
+    },
+    {
+      "name": "Autenticação",
+      "description": "Cadastro e login de usuários"
+    },
+    {
+      "name": "Produtos",
+      "description": "Catálogo de produtos"
+    },
+    {
+      "name": "Compras",
+      "description": "Realização e consulta de compras (requer autenticação)"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Verifica se a API está de pé e saudável",
+        "responses": {
+          "200": {
+            "description": "API saudável",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API com falha em alguma dependência",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Cadastra um novo usuário",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              },
+              "example": {
+                "name": "Fulano de Tal",
+                "email": "fulano@exemplo.com",
+                "password": "minhaSenha"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Usuário cadastrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "409": {
+            "description": "E-mail já cadastrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Autentica o usuário e retorna um token JWT",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              },
+              "example": {
+                "email": "fulano@exemplo.com",
+                "password": "minhaSenha"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login realizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "E-mail ou senha inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products": {
+      "get": {
+        "tags": [
+          "Produtos"
+        ],
+        "summary": "Lista todos os produtos",
+        "responses": {
+          "200": {
+            "description": "Lista de produtos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Product"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/{id}": {
+      "get": {
+        "tags": [
+          "Produtos"
+        ],
+        "summary": "Detalha um produto",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Produto encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/purchases": {
+      "post": {
+        "tags": [
+          "Compras"
+        ],
+        "summary": "Realiza uma compra",
+        "description": "Recebe a lista de produtos e quantidades e a forma de pagamento. Valida existência e estoque de **todos** os itens antes de concluir (tudo ou nada), baixa o estoque e registra a compra com o preço vigente de cada produto. Itens repetidos com o mesmo `productId` são agrupados.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseRequest"
+              },
+              "example": {
+                "items": [
+                  {
+                    "productId": 1,
+                    "quantity": 1
+                  },
+                  {
+                    "productId": 2,
+                    "quantity": 2
+                  }
+                ],
+                "paymentMethod": "PIX"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Compra realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Purchase"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Um ou mais produtos não existem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingProductsError"
+                },
+                "example": {
+                  "error": {
+                    "message": "Um ou mais produtos não foram encontrados",
+                    "requestId": "8b1c6f5e-0c1e-4a57-9a7f-3c3b8b2f1d10",
+                    "details": {
+                      "missingProductIds": [
+                        99
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Estoque insuficiente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutOfStockError"
+                },
+                "example": {
+                  "error": {
+                    "message": "Estoque insuficiente para um ou mais produtos",
+                    "requestId": "8b1c6f5e-0c1e-4a57-9a7f-3c3b8b2f1d10",
+                    "details": {
+                      "outOfStock": [
+                        {
+                          "productId": 10,
+                          "productName": "Produto Exemplo",
+                          "requested": 5,
+                          "available": 2
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Compras"
+        ],
+        "summary": "Lista as compras do usuário autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de compras",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Purchase"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/purchases/{id}": {
+      "get": {
+        "tags": [
+          "Compras"
+        ],
+        "summary": "Detalha uma compra do usuário autenticado",
+        "description": "Compras de outros usuários retornam 404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Compra encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Purchase"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "parameters": {
+      "IdPath": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "example": 1
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Requisição inválida. Erros de validação trazem error.details com a lista de mensagens; JSON malformado e ID de rota inválido não trazem details.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ValidationError"
+                },
+                {
+                  "$ref": "#/components/schemas/Error"
+                }
+              ]
+            },
+            "example": {
+              "error": {
+                "message": "Dados de cadastro inválidos",
+                "requestId": "8b1c6f5e-0c1e-4a57-9a7f-3c3b8b2f1d10",
+                "details": [
+                  "O campo \"email\" é obrigatório e deve ser um e-mail válido."
+                ]
+              }
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Token ausente, inválido ou expirado",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": {
+                "message": "Token de autenticação não informado",
+                "requestId": "8b1c6f5e-0c1e-4a57-9a7f-3c3b8b2f1d10"
+              }
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Recurso não encontrado",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UP",
+              "DOWN"
+            ],
+            "example": "UP"
+          },
+          "version": {
+            "type": "string",
+            "example": "1.0.0"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "uptimeSeconds": {
+            "type": "integer",
+            "example": 42
+          },
+          "memory": {
+            "type": "object",
+            "properties": {
+              "rssMB": {
+                "type": "integer",
+                "example": 60
+              },
+              "heapUsedMB": {
+                "type": "integer",
+                "example": 12
+              }
+            },
+            "required": [
+              "rssMB",
+              "heapUsedMB"
+            ],
+            "additionalProperties": false
+          },
+          "checks": {
+            "type": "object",
+            "properties": {
+              "database": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "description": "Banco disponível",
+                    "required": [
+                      "status",
+                      "tables"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "UP"
+                        ]
+                      },
+                      "tables": {
+                        "type": "object",
+                        "description": "Quantidade de registros por tabela",
+                        "additionalProperties": {
+                          "type": "integer"
+                        },
+                        "example": {
+                          "users": 10,
+                          "products": 25,
+                          "purchases": 40
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "description": "Banco com falha",
+                    "required": [
+                      "status",
+                      "error"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "DOWN"
+                        ]
+                      },
+                      "error": {
+                        "type": "string",
+                        "description": "Motivo da falha"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "required": [
+              "database"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "status",
+          "version",
+          "timestamp",
+          "uptimeSeconds",
+          "memory",
+          "checks"
+        ],
+        "additionalProperties": false
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "password"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 6,
+            "format": "password"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "format": "password"
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          },
+          "tokenType": {
+            "type": "string",
+            "example": "Bearer"
+          },
+          "expiresIn": {
+            "type": "string",
+            "example": "1h"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        },
+        "required": [
+          "token",
+          "tokenType",
+          "expiresIn",
+          "user"
+        ],
+        "additionalProperties": false
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "Fulano de Tal"
+          },
+          "email": {
+            "type": "string",
+            "example": "fulano@exemplo.com"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "Product": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "Produto Exemplo"
+          },
+          "description": {
+            "type": "string",
+            "example": "Descrição do produto"
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "example": 10.5
+          },
+          "stock": {
+            "type": "integer",
+            "example": 100
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "price",
+          "stock",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "PurchaseRequest": {
+        "type": "object",
+        "required": [
+          "items",
+          "paymentMethod"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "productId",
+                "quantity"
+              ],
+              "properties": {
+                "productId": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          }
+        }
+      },
+      "PaymentMethod": {
+        "type": "string",
+        "enum": [
+          "PIX",
+          "CREDIT_CARD",
+          "DEBIT_CARD",
+          "BOLETO"
+        ]
+      },
+      "PurchaseItem": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "integer",
+            "example": 1
+          },
+          "productName": {
+            "type": "string",
+            "example": "Produto Exemplo"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double",
+            "example": 10.5
+          },
+          "quantity": {
+            "type": "integer",
+            "example": 2
+          },
+          "subtotal": {
+            "type": "number",
+            "format": "double",
+            "example": 21
+          }
+        },
+        "required": [
+          "productId",
+          "productName",
+          "unitPrice",
+          "quantity",
+          "subtotal"
+        ],
+        "additionalProperties": false
+      },
+      "Purchase": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "userId": {
+            "type": "integer",
+            "example": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseItem"
+            }
+          },
+          "total": {
+            "type": "number",
+            "format": "double",
+            "example": 21
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CONFIRMED"
+            ],
+            "example": "CONFIRMED"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "items",
+          "total",
+          "paymentMethod",
+          "status",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "Error": {
+        "type": "object",
+        "description": "Erro sem detalhes adicionais (401, 404 de recurso ou rota, 409 e 400 de JSON malformado ou ID de rota inválido).",
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "message",
+              "requestId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string",
+                "description": "ID da requisição; procure por ele em logs/app.log"
+              }
+            }
+          }
+        }
+      },
+      "ValidationError": {
+        "type": "object",
+        "description": "Erro de validação dos dados enviados (400): details lista as mensagens de cada campo inválido.",
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "message",
+              "requestId",
+              "details"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string",
+                "description": "ID da requisição; procure por ele em logs/app.log"
+              },
+              "details": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                },
+                "description": "Mensagens de validação, uma por problema encontrado"
+              }
+            }
+          }
+        }
+      },
+      "MissingProductsError": {
+        "type": "object",
+        "description": "Compra com produtos inexistentes (404): details lista os IDs não encontrados.",
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "message",
+              "requestId",
+              "details"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string",
+                "description": "ID da requisição; procure por ele em logs/app.log"
+              },
+              "details": {
+                "type": "object",
+                "required": [
+                  "missingProductIds"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "missingProductIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "OutOfStockError": {
+        "type": "object",
+        "description": "Compra com estoque insuficiente (422): details lista os produtos sem estoque suficiente.",
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "message",
+              "requestId",
+              "details"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string",
+                "description": "ID da requisição; procure por ele em logs/app.log"
+              },
+              "details": {
+                "type": "object",
+                "required": [
+                  "outOfStock"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "outOfStock": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "productId",
+                        "productName",
+                        "requested",
+                        "available"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "productId": {
+                          "type": "integer"
+                        },
+                        "productName": {
+                          "type": "string"
+                        },
+                        "requested": {
+                          "type": "integer"
+                        },
+                        "available": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
