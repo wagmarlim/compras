@@ -1,16 +1,21 @@
 name: Testes automatizados
 
-# Executa a cada push em qualquer branch criada a partir da main (a main fica de fora).
-# O resultado aparece no Pull Request para a main e, com a regra de proteção da main
-# exigindo o check "Testes da API", bloqueia o merge quando os testes falham.
+# Executa quando um Pull Request para a main é aberto ou reaberto, e a cada novo
+# commit enviado à branch do PR depois de aberto (synchronize).
+# Com a regra de proteção da main exigindo o check "Testes da API", o merge fica
+# bloqueado enquanto os testes não passarem.
 on:
-  push:
-    branches-ignore:
+  pull_request:
+    branches:
       - main
+    types:
+      - opened
+      - synchronize
+      - reopened
 
-# Se o desenvolvedor fizer um novo push na mesma branch, cancela a execução anterior.
+# Se o PR receber um novo commit, cancela a execução anterior do mesmo PR.
 concurrency:
-  group: testes-${{ github.ref }}
+  group: testes-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
