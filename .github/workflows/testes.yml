@@ -1,0 +1,94 @@
+name: Testes automatizados
+
+# Executa quando um Pull Request para a main é aberto ou reaberto, e a cada novo
+# commit enviado à branch do PR depois de aberto (synchronize).
+# Com a regra de proteção da main exigindo o check "Testes da API", o merge fica
+# bloqueado enquanto os testes não passarem.
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+# Se o PR receber um novo commit, cancela a execução anterior do mesmo PR.
+concurrency:
+  group: testes-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Testes da API
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      API_BASE_URL: http://localhost:3000
+      # Usuários de teste carregados pelo seed da API (README > Dados de teste).
+      TEST_USER_ANA_EMAIL: ana@compras.com
+      TEST_USER_BRUNO_EMAIL: bruno@compras.com
+      TEST_USER_CARLA_EMAIL: carla@compras.com
+      # Senhas vêm dos Secrets do repositório (Settings > Secrets and variables > Actions).
+      TEST_USER_ANA_PASSWORD: ${{ secrets.TEST_USER_ANA_PASSWORD }}
+      TEST_USER_BRUNO_PASSWORD: ${{ secrets.TEST_USER_BRUNO_PASSWORD }}
+      TEST_USER_CARLA_PASSWORD: ${{ secrets.TEST_USER_CARLA_PASSWORD }}
+      NEW_USER_PASSWORD: ${{ secrets.NEW_USER_PASSWORD }}
+
+    steps:
+      - name: 1) Clonar o projeto
+        uses: actions/checkout@v7
+
+      - name: Configurar o Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: 2) Instalar as dependências
+        run: npm ci
+
+      - name: 3) Iniciar a API
+        env:
+          PORT: 3000
+          LOG_TO_FILE: "false"
+          LOG_LEVEL: info
+        run: nohup npm start > api.log 2>&1 &
+
+      - name: 4) Aguardar a API ficar de pé (GET /health a cada 1 segundo)
+        run: |
+          MAX_TENTATIVAS=60
+          for tentativa in $(seq 1 "$MAX_TENTATIVAS"); do
+            if curl --silent --fail --max-time 1 "$API_BASE_URL/health" > /dev/null; then
+              echo "API de pé após $tentativa tentativa(s)."
+              exit 0
+            fi
+            echo "Tentativa $tentativa/$MAX_TENTATIVAS: API ainda não respondeu em /health."
+            sleep 1
+          done
+          echo "::error::A API não respondeu em $API_BASE_URL/health após $MAX_TENTATIVAS tentativas."
+          cat api.log
+          exit 1
+
+      - name: 5) Executar os testes
+        env:
+          # Usados pela app carregada em processo no teste de /health com falha simulada.
+          LOG_TO_FILE: "false"
+          LOG_LEVEL: error
+        run: npm test
+
+      - name: Publicar relatório dos testes
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: relatorio-testes-api
+          path: reports/relatorio-testes-api.html
+          if-no-files-found: ignore
+
+      - name: Exibir logs da API
+        if: failure()
+        run: cat api.log || true
